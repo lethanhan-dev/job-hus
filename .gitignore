@@ -1,0 +1,19 @@
+# Node
+node_modules
+dist
+coverage
+*.log
+
+# Env
+.env
+.env.*
+backend/.env
+frontend/.env
+frontend/.env.*
+
+# Angular
+frontend/.angular
+frontend/.cache
+
+# OS
+.DS_Store
