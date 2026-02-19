@@ -1,0 +1,40 @@
+<h2>Jobs</h2>
+
+<div class="toolbar">
+    <input #searchInput placeholder="Search title..." (input)="onSearch(searchInput.value)" />
+
+    <select (change)="onChangeStatus($any($event.target).value)">
+        <option value="All">All</option>
+        <option value="Draft">Draft</option>
+        <option value="Active">Active</option>
+        <option value="Closed">Closed</option>
+    </select>
+
+    <button type="button" (click)="onRefresh()">Refresh</button>
+    <button type="button" (click)="onReset()">Reset</button>
+</div>
+
+<ng-container *ngIf="vm$ | async as vm">
+    <div *ngIf="vm.loading" class="hint">Loading...</div>
+    <div *ngIf="vm.error" class="error">{{ vm.error }}</div>
+
+    <ul *ngIf="!vm.loading && !vm.error && vm.items.length > 0">
+        <li *ngFor="let j of vm.items; trackBy: trackById">
+            <b>{{ j.title }}</b>
+            <span class="meta">— {{ j.location }} — {{ j.status }}</span>
+            <div class="desc" *ngIf="j.description">{{ j.description }}</div>
+        </li>
+    </ul>
+
+    <div *ngIf="!vm.loading && !vm.error && vm.items.length === 0" class="hint">
+        No jobs found.
+    </div>
+
+    <div class="pager">
+        <button (click)="prev(vm)" [disabled]="vm.page <= 1">Prev</button>
+        <span>Page {{ vm.page }} / {{ totalPages(vm.total, vm.pageSize) }}</span>
+        <button (click)="next(vm)" [disabled]="vm.page >= totalPages(vm.total, vm.pageSize)">
+            Next
+        </button>
+    </div>
+</ng-container>
