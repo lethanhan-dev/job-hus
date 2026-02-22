@@ -1,30 +1,13 @@
 import { HttpClient, HttpParams } from "@angular/common/http";
 import { Injectable } from "@angular/core";
 import { Observable } from "rxjs";
-
-export type JobStatus = 'Draft' | 'Active' | 'Closed';
-
-export interface Job {
-    id: string;
-    title: string;
-    location: string;
-    status: JobStatus;
-    description: string;
-    createdAt?: string;
-}
-
-export interface ListJobsResponse {
-    items: Job[];
-    total: number;
-    page: number;
-    pageSize: number;
-}
-
+import { Job, JobStatus } from "../models/job.model";
+import { ListJobsResponse } from "../models/jobs.dto";
 @Injectable({ providedIn: 'root' })
 export class JobsApiService {
     constructor(private http: HttpClient) { }
 
-    list(
+    getJobs(
         params:
             {
                 q?: string;
@@ -41,5 +24,9 @@ export class JobsApiService {
         if (params.status) p = p.set('status', params.status);
 
         return this.http.get<ListJobsResponse>('/api/jobs', { params: p });
+    }
+
+    getJobById(id: string) {
+        return this.http.get<Job>(`/api/jobs/${id}`);
     }
 }

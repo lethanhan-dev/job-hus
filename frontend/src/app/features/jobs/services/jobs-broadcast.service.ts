@@ -1,6 +1,6 @@
 import { Injectable } from "@angular/core";
-import { JobStatus } from "./jobs-api.service";
 import { BehaviorSubject, Subject } from "rxjs";
+import { JobStatus } from "../models/job.model";
 
 export type JobsState = {
     q: string;

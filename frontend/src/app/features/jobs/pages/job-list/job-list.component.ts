@@ -1,25 +1,17 @@
 import { AfterViewInit, ChangeDetectionStrategy, Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { catchError, debounceTime, distinctUntilChanged, map, merge, Observable, of, shareReplay, startWith, Subject, switchMap, takeUntil, tap } from 'rxjs';
-import { JobsApiService, JobStatus } from '../services/jobs-api.service';
-import { JobsBroadcastService } from '../services/jobs-broadcast.service';
+import { JobsApiService } from '../../services/jobs-api.service';
+import { JobsBroadcastService } from '../../services/jobs-broadcast.service';
 import { CommonModule } from '@angular/common';
-
-type Vm = {
-  q: string;
-  status: JobStatus | 'All';
-  page: number;
-  pageSize: number;
-  total: number;
-  items: any[];
-  loading: boolean;
-  error: string | null;
-};
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { Vm } from './job-list.vm';
+import { JobStatus } from '../../models/job.model';
 
 @Component({
   selector: 'app-job-list',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, ReactiveFormsModule],
   templateUrl: './job-list.component.html',
   styleUrl: './job-list.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -29,12 +21,12 @@ export class JobListComponent implements OnInit, AfterViewInit, OnDestroy {
   private destroy$ = new Subject<void>();
 
   loading = false;
-
-  vm$!: Observable<Vm>;;
+  vm$!: Observable<Vm>;
+  searchCtrl = new FormControl('', { nonNullable: true });
 
   constructor(
     private jobsApi: JobsApiService,
-    private broadcast: JobsBroadcastService,
+    private jobBroadcastService: JobsBroadcastService,
     private route: ActivatedRoute,
     private router: Router,
   ) { }
@@ -50,13 +42,24 @@ export class JobListComponent implements OnInit, AfterViewInit, OnDestroy {
         const page = Number(params.get('page') ?? 1);
         const pageSize = Number(params.get('pageSize') ?? 10);
 
-        this.broadcast.patch({
+        this.searchCtrl.setValue(q, { emitEvent: false });
+        this.jobBroadcastService.patch({
           q,
           status,
           page: Number.isFinite(page) && page > 0 ? page : 1,
           pageSize: Number.isFinite(pageSize) && pageSize > 0 ? pageSize : 10,
         });
       });
+
+    this.searchCtrl.valueChanges.pipe(
+      map(v => v.trim()),
+      debounceTime(250),
+      distinctUntilChanged(),
+      takeUntil(this.destroy$),
+    ).subscribe((q) => {
+      this.jobBroadcastService.patch({ q, page: 1 });
+      this.syncUrl();
+    });
   }
 
   ngAfterViewInit(): void {
@@ -70,17 +73,17 @@ export class JobListComponent implements OnInit, AfterViewInit, OnDestroy {
 
   buildViewModel() {
     this.vm$ = merge(
-      this.broadcast.state$.pipe(
+      this.jobBroadcastService.state$.pipe(
         map((s) => ({ ...s, q: s.q.trim() })),
         debounceTime(250),
         distinctUntilChanged((a, b) => JSON.stringify(a) === JSON.stringify(b)),
       ),
-      this.broadcast.refresh$.pipe(map(() => this.broadcast.snapshot)),
+      this.jobBroadcastService.refresh$.pipe(map(() => this.jobBroadcastService.snapshot)),
     ).pipe(
-      startWith(this.broadcast.snapshot),
+      startWith(this.jobBroadcastService.snapshot),
       tap(() => (this.loading = true)),
       switchMap((s) =>
-        this.jobsApi.list({
+        this.jobsApi.getJobs({
           q: s.q || undefined,
           status: s.status === 'All' ? undefined : s.status,
           page: s.page,
@@ -111,29 +114,24 @@ export class JobListComponent implements OnInit, AfterViewInit, OnDestroy {
     )
   }
 
-  onSearch(value: string) {
-    this.broadcast.patch({ q: value, page: 1 });
-    this.syncUrl();
-  }
-
   onChangeStatus(value: JobStatus | 'All') {
-    this.broadcast.patch({ status: value, page: 1 });
+    this.jobBroadcastService.patch({ status: value, page: 1 });
     this.syncUrl();
   }
 
   onRefresh() {
-    this.broadcast.triggerRefresh()
+    this.jobBroadcastService.triggerRefresh()
   }
 
   onReset() {
-    this.broadcast.reset();
+    this.jobBroadcastService.reset();
     // this.searchInput.nativeElement.value = '';
     // this.broadcast.patch({ q: '', status: 'All', page: 1, pageSize: 10 });
   }
 
   prev(vm: Vm) {
     if (vm.page > 1) {
-      this.broadcast.patch({ page: vm.page - 1 });
+      this.jobBroadcastService.patch({ page: vm.page - 1 });
       this.syncUrl();
     }
   }
@@ -141,7 +139,7 @@ export class JobListComponent implements OnInit, AfterViewInit, OnDestroy {
   next(vm: Vm) {
     const totalPages = this.totalPages(vm.total, vm.pageSize);
     if (vm.page < totalPages) {
-      this.broadcast.patch({ page: vm.page + 1 });
+      this.jobBroadcastService.patch({ page: vm.page + 1 });
       this.syncUrl();
     }
   }
@@ -155,7 +153,7 @@ export class JobListComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private syncUrl() {
-    const s = this.broadcast.snapshot;
+    const s = this.jobBroadcastService.snapshot;
     this.router.navigate([], {
       relativeTo: this.route,
       queryParams: {

@@ -1,7 +1,7 @@
 <h2>Jobs</h2>
 
 <div class="toolbar">
-    <input #searchInput placeholder="Search title..." (input)="onSearch(searchInput.value)" />
+    <input #searchInput placeholder="Search title..." [formControl]="searchCtrl" />
 
     <select (change)="onChangeStatus($any($event.target).value)">
         <option value="All">All</option>

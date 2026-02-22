@@ -39,7 +39,7 @@ export class JobsService {
         const skip = (page - 1) * pageSize;
 
         const [rows, total] = await Promise.all([
-            this.jobModel.find(filter).sort({ createAt: -1 }).skip(skip).limit(pageSize).lean(),
+            this.jobModel.find(filter).sort({ createdAt: -1 }).skip(skip).limit(pageSize).lean(),
             this.jobModel.countDocuments(filter),
         ])
 
